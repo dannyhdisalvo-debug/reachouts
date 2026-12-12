@@ -1,0 +1,694 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Reachouts</title>
+<meta name="theme-color" content="#0f0f12">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Reachouts">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" type="image/png" href="favicon.png">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+/*
+VOICE: quick working tool for a two-person team, crisp and calm, nothing in the way of tapping.
+IDEA: a shared scouting clipboard with a tally sheet; the manager's copy shows both columns.
+PICTURE: today's reachout count, large, with the 14-day tally; on Team, both people side by side.
+COLOUR and TYPE: TikTok red (Danny) and aqua (Becca) as the only accents on white / near-black; Figtree.
+LAYOUT: header with who's signed in, tally, then list + paste; stacks on phones.
+*/
+:root{color-scheme:light dark;
+--bg:light-dark(#f6f6f7,#0f0f12);--card:light-dark(#ffffff,#18181d);--ink:light-dark(#121214,#f2f2f4);
+--mute:light-dark(#61616b,#a2a2ad);--line:light-dark(#e3e3e8,#2a2a32);--red:#fe2c55;--aqua:light-dark(#0aa8a3,#25f4ee);
+--done:light-dark(#eef7f6,#14211f);--soft:light-dark(#f1f1f4,#222229)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Figtree,system-ui,sans-serif;overflow-x:clip}
+.band{padding:calc(clamp(14px,3vw,40px) + env(safe-area-inset-top,0px)) max(4vw,14px) calc(clamp(16px,3.5vw,48px) + env(safe-area-inset-bottom,0px));max-width:1240px;margin:0 auto}
+.head{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;justify-content:space-between;margin-bottom:12px}
+h1{font-size:clamp(28px,4vw,40px);line-height:1.05;margin:0;font-weight:800;letter-spacing:-.01em}
+h1 i{font-style:normal;background:linear-gradient(90deg,var(--aqua),var(--red));-webkit-background-clip:text;background-clip:text;color:transparent}
+h2{font-size:20px;margin:0;font-weight:800}
+.who{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.me{font-weight:700;display:inline-flex;align-items:center;gap:8px}
+.dot{width:10px;height:10px;border-radius:50%;display:inline-block;flex:none}
+.dot.danny{background:var(--red)}.dot.becca{background:var(--aqua)}
+.link{background:none;border:0;min-height:36px;padding:0 6px;color:var(--mute);text-decoration:underline;font-weight:600}
+.pill{display:inline-flex;align-items:center;gap:8px;font-size:13px;font-weight:600;color:var(--mute);border:1px solid var(--line);border-radius:99px;padding:5px 12px;background:var(--card);white-space:nowrap}
+.pill::before{content:'';width:8px;height:8px;border-radius:50%;background:var(--mute)}
+.pill.ok::before{background:var(--aqua)}.pill.warn::before{background:#f5a524}.pill.bad::before{background:var(--red)}
+.tabs{display:inline-flex;background:var(--soft);border-radius:12px;padding:4px;gap:4px;margin:0 0 14px}
+.tabs button{border:0;background:transparent;min-height:40px}
+.tabs button[aria-selected=true]{background:var(--card);box-shadow:0 1px 3px rgba(0,0,0,.12)}
+.sub{color:var(--mute);margin:0 0 14px;max-width:62ch}
+.grid{display:grid;grid-template-columns:minmax(0,7fr) minmax(0,5fr);gap:16px;align-items:start;margin-top:16px}
+@media(max-width:900px){.grid{grid-template-columns:minmax(0,1fr)}}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px}
+label{font-weight:700;display:block;margin-bottom:8px}
+textarea{width:100%;min-height:180px;resize:vertical;font:16px/1.5 Figtree,system-ui,sans-serif;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:12px}
+textarea:focus,input:focus,button:focus-visible,a:focus-visible{outline:3px solid color-mix(in srgb,var(--aqua) 60%,transparent);outline-offset:2px}
+.hint{font-size:13px;color:var(--mute);margin:8px 0 12px}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+button{font:600 15px Figtree,system-ui,sans-serif;min-height:44px;padding:0 16px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer}
+button.pri{background:var(--red);border-color:var(--red);color:#fff}
+button:hover{filter:brightness(.96)}
+button[aria-pressed=true].f{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.top{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;margin-bottom:10px}
+/* tally */
+.tally{display:grid;grid-template-columns:minmax(0,4fr) minmax(0,7fr);gap:20px;align-items:stretch}
+@media(max-width:760px){.tally{grid-template-columns:minmax(0,1fr)}}
+.today{display:flex;flex-direction:column;justify-content:space-between;gap:14px}
+.big{font-size:clamp(64px,11vw,104px);line-height:.95;font-weight:800;font-variant-numeric:tabular-nums;letter-spacing:-.03em}
+.big small{font-size:.32em;color:var(--mute);font-weight:700;letter-spacing:0;margin-left:6px}
+.goalbar{height:10px;border-radius:9px;background:var(--soft);overflow:hidden}
+.goalbar b{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--aqua),var(--red));transition:width .4s}
+.minis{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.mini{background:var(--soft);border-radius:12px;padding:10px 12px}
+.mini b{display:block;font-size:24px;line-height:1.1;font-weight:800;font-variant-numeric:tabular-nums}
+.mini span{font-size:13px;color:var(--mute)}
+.goal{display:flex;align-items:center;gap:8px;font-size:14px;color:var(--mute)}
+.goal input{width:80px;min-height:40px;font:16px Figtree,system-ui,sans-serif;padding:0 10px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink)}
+.days{display:grid;gap:4px}
+.day{display:grid;grid-template-columns:6.6em minmax(0,1fr) 2.6em;align-items:center;gap:10px;min-height:32px;padding:2px 6px;border-radius:8px;border:0;background:transparent;font:500 14px Figtree,system-ui,sans-serif;color:var(--ink);text-align:left;cursor:pointer}
+.day:hover{background:var(--soft);filter:none}
+.day.sel{background:var(--soft);font-weight:700}
+.day .lbl{white-space:nowrap;color:var(--mute)}
+.day.sel .lbl,.day.isToday .lbl{color:var(--ink)}
+.track{height:14px;border-radius:5px;background:var(--soft);overflow:hidden;position:relative}
+.day.sel .track{background:var(--bg)}
+.fill{display:block;height:100%;border-radius:5px;background:var(--aqua)}
+.fill.danny{background:var(--red)}.fill.becca{background:var(--aqua)}
+.goalmark{position:absolute;top:-2px;bottom:-2px;width:2px;background:var(--ink);opacity:.35}
+.day .c{text-align:right;font-weight:700;font-variant-numeric:tabular-nums}
+.day.two{grid-template-columns:6.6em minmax(0,1fr) 4.4em}
+.day.two .bars{display:grid;gap:3px}.day.two .track{height:9px}
+.day.two .c{font-weight:600;white-space:nowrap}
+.legend{display:flex;gap:14px;font-size:13px;color:var(--mute)}
+.legend span{display:inline-flex;align-items:center;gap:6px}
+/* list */
+.count{font-weight:700}.count span{color:var(--mute);font-weight:500}
+.meter{height:6px;border-radius:9px;background:var(--line);overflow:hidden;margin:4px 0 12px}
+.meter b{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--aqua),var(--red));transition:width .3s}
+input[type=search]{flex:1 1 160px;min-height:44px;font:16px Figtree,system-ui,sans-serif;padding:0 12px;border-radius:12px;border:1px solid var(--line);background:var(--bg);color:var(--ink)}
+ol{list-style:none;margin:0;padding:0;display:grid;gap:6px}
+li{display:flex;align-items:center;gap:8px;padding:4px 4px 4px 8px;border:1px solid var(--line);border-radius:12px;background:var(--card)}
+li.done{background:var(--done)}
+li.done a{color:var(--mute)}
+.n{width:2em;text-align:right;color:var(--mute);font-size:13px;flex:none;font-variant-numeric:tabular-nums}
+li a{flex:1;font-weight:700;font-size:17px;color:var(--ink);text-decoration:none;padding:10px 0;overflow-wrap:anywhere}
+li a:hover{color:var(--red)}
+.tag{font-weight:500;color:var(--mute);font-size:12px;margin-left:8px;border:1px solid var(--line);border-radius:6px;padding:1px 6px;white-space:nowrap;display:inline-block}
+.tag.warn{color:#b26b00;border-color:#f5a524}
+.chk{height:44px;flex:none;border-radius:10px;padding:0 14px;font-size:15px;white-space:nowrap}
+li.done .chk{background:var(--aqua);border-color:var(--aqua);color:#002b2a}
+.cbtn{display:inline-flex;align-items:center;height:44px;flex:none;border-radius:10px;padding:0 12px;font-weight:600;font-size:15px;white-space:nowrap;border:1px solid var(--line);color:var(--ink);text-decoration:none;background:var(--card)}
+.cbtn.on{border-color:#f5a524;color:#b26b00}
+@media(max-width:430px){.n{display:none}li{gap:6px}.cbtn,.chk{padding:0 10px}}
+.x{width:40px;height:44px;flex:none;padding:0;color:var(--mute);border-color:transparent;background:transparent;font-size:20px}
+.empty{color:var(--mute);text-align:center;padding:28px 12px;border:1px dashed var(--line);border-radius:12px;display:block}
+.msgcard{margin-top:18px}
+.seg{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}
+.seg label{display:flex;align-items:center;gap:8px;font-weight:600;margin:0;min-height:44px;padding:0 14px;border:1px solid var(--line);border-radius:12px;cursor:pointer}
+.seg input{width:18px;height:18px;accent-color:var(--red)}
+.seg label:has(input:checked){border-color:var(--ink)}
+input[type=date]{min-height:44px;font:16px Figtree,system-ui,sans-serif;padding:0 10px;border-radius:12px;border:1px solid var(--line);background:var(--bg);color:var(--ink)}
+.preview{font-size:14px;color:var(--mute);margin:8px 0 0}
+.msgcard textarea{min-height:110px}
+.mt{margin-top:16px}
+table{width:100%;border-collapse:collapse;font-size:15px}
+th,td{text-align:left;padding:8px 6px;border-bottom:1px solid var(--line)}
+th{font-size:13px;color:var(--mute);font-weight:600}
+td.t{white-space:nowrap;color:var(--mute);font-variant-numeric:tabular-nums}
+td.a{width:44px;text-align:right}
+td a{color:var(--ink);font-weight:700;text-decoration:none}
+.logwrap{max-height:440px;overflow:auto}
+/* team */
+.people{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+@media(max-width:700px){.people{grid-template-columns:minmax(0,1fr)}}
+.pcard h2{display:flex;align-items:center;gap:10px}
+.pcard .big{font-size:clamp(56px,8vw,84px);margin:6px 0 10px}
+.pcard .big.danny{color:var(--red)}.pcard .big.becca{color:var(--aqua)}
+.pcard .listline{font-size:14px;color:var(--mute);margin-top:10px}
+.st{font-size:13px;font-weight:600;white-space:nowrap}
+.st.sent{color:var(--aqua)}.st.opened{color:#b26b00}.st.todo{color:var(--mute)}
+/* picker */
+.picker{position:fixed;inset:0;z-index:20;background:var(--bg);display:grid;place-items:center;padding:24px}
+.picker .box{width:min(440px,100%);text-align:center}
+.picker h2{font-size:clamp(28px,6vw,36px);line-height:1.1;margin:0 0 8px}
+.picker p{color:var(--mute);margin:0 0 24px}
+.pick{display:flex;align-items:center;justify-content:center;gap:12px;width:100%;min-height:72px;font-size:22px;font-weight:800;border-radius:18px;margin-bottom:12px}
+.pick .dot{width:16px;height:16px}
+.toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:10px;font-weight:600;opacity:0;pointer-events:none;transition:opacity .2s;max-width:calc(100vw - 32px);text-align:center;z-index:30}
+.toast.on{opacity:1}
+@media(max-width:600px){table{font-size:14px}.chk{padding:0 12px}}
+@media(prefers-reduced-motion:reduce){.meter b,.goalbar b,.toast{transition:none}}
+</style>
+</head>
+<body>
+<div class="picker" id="picker" hidden>
+  <div class="box">
+    <h1 style="margin-bottom:28px">Creator <i>Reachouts</i></h1>
+    <h2>Who's using this?</h2>
+    <p>You only pick once on this device. You can switch later from the top of the page.</p>
+    <button class="pick" data-pick="danny"><span class="dot danny"></span>Danny</button>
+    <button class="pick" data-pick="becca"><span class="dot becca"></span>Becca</button>
+  </div>
+</div>
+
+<main class="band">
+  <div class="head">
+    <h1>Creator <i>Reachouts</i></h1>
+    <div class="who">
+      <span class="me" id="meLabel"></span>
+      <button class="link" id="switchUser">Switch</button>
+      <span class="pill" id="sync" role="status">Starting…</span>
+    </div>
+  </div>
+  <div class="tabs" role="tablist" id="tabs" hidden>
+    <button role="tab" id="tabMine" aria-selected="true">My reachouts</button>
+    <button role="tab" id="tabTeam" aria-selected="false">Team</button>
+  </div>
+
+  <div id="mineView">
+    <p class="sub">Tap a name to open their profile and copy your message. Come back and hit Sent once you've messaged them.</p>
+    <section class="card tally" aria-label="Daily reachouts">
+      <div class="today">
+        <div>
+          <label style="margin:0 0 4px">Reachouts today</label>
+          <div class="big" id="tToday">0</div>
+        </div>
+        <div>
+          <div class="goalbar" id="goalwrap" hidden><b id="goalfill"></b></div>
+          <div class="goal" style="margin-top:10px"><label for="goal" style="margin:0;font-weight:600">Daily goal</label><input id="goal" type="number" min="0" max="999" inputmode="numeric" placeholder="none"></div>
+        </div>
+        <div class="minis">
+          <div class="mini"><b id="tYest">0</b><span>yesterday</span></div>
+          <div class="mini"><b id="tWeek">0</b><span>last 7 days</span></div>
+          <div class="mini"><b id="tAll">0</b><span>all time</span></div>
+        </div>
+      </div>
+      <div>
+        <div class="top" style="margin-bottom:6px"><h2>Last 14 days</h2><span class="hint" style="margin:0" id="avg"></span></div>
+        <div class="days" id="days"></div>
+      </div>
+    </section>
+
+    <div class="grid">
+      <section class="card">
+        <div class="top">
+          <div class="count" id="count">0 creators</div>
+          <div class="row">
+            <button id="copy">Copy usernames</button>
+            <button id="undo" hidden>Undo</button>
+            <button id="clear">Clear list</button>
+          </div>
+        </div>
+        <div class="meter"><b id="bar"></b></div>
+        <div class="row" style="margin-bottom:10px">
+          <input type="search" id="q" placeholder="Search the list" aria-label="Search the list">
+          <button id="hide" aria-pressed="false">Hide sent</button>
+        </div>
+        <ol id="list"></ol>
+      </section>
+      <section class="card">
+        <label for="paste">Paste usernames</label>
+        <textarea id="paste" placeholder="kaseyfeasts&#10;@tradewchamp&#10;https://www.tiktok.com/@ron_the_wiser"></textarea>
+        <p class="hint">One per line, or separated by commas or spaces. Works with @handles, profile links, or rows copied from a sheet. Anyone already messaged or already on a teammate's list is skipped.</p>
+        <div class="row">
+          <button class="pri" id="add">Add to list</button>
+          <button id="replace">Replace list</button>
+        </div>
+        <div class="msgcard">
+          <label for="msg">Reachout message</label>
+          <textarea id="msg"></textarea>
+          <p class="hint">Copied every time you tap a creator's name. Edits save automatically.</p>
+          <div class="row"><button id="copymsg">Copy message</button><button id="resetmsg">Reset to default</button></div>
+          <label for="cmsg" style="margin-top:18px">Comment message <span style="font-weight:500;color:var(--mute)">(optional)</span></label>
+          <textarea id="cmsg"></textarea>
+          <p class="hint">Tap <b>Comment</b> next to a creator: this gets copied and their profile opens, so you can paste it on one of their posts.</p>
+          <div class="row"><button id="copycmsg">Copy comment</button><button id="resetcmsg">Reset to default</button></div>
+        </div>
+      </section>
+    </div>
+
+    <section class="card mt">
+      <div class="top">
+        <h2 id="logTitle">Sent today</h2>
+        <div class="row"><button id="showall" aria-pressed="false">Show all days</button><button id="copylog">Copy log</button></div>
+      </div>
+      <div class="logwrap"><table><thead><tr><th>#</th><th>Creator</th><th>Sent</th><th></th></tr></thead><tbody id="logbody"></tbody></table></div>
+      <p class="hint" style="margin-bottom:0">Tap a day above to see who you messaged that day. Remove a wrong entry with ×.</p>
+    </section>
+
+    <section class="card mt" aria-labelledby="impTitle">
+      <div class="top"><h2 id="impTitle">Import from earlier versions</h2><button id="backup">Copy backup</button></div>
+      <p class="hint" style="margin-top:0">Paste any of these and tap Import:<br>
+        • “Copy log” or “Copy backup” from the Claude version or the earlier website<br>
+        • a plain list of creators you've already messaged, or want on your list</p>
+      <textarea id="impText" style="min-height:140px" placeholder="2026-12-01&#9;6:05 PM&#9;kaseyfeasts&#10;…or one username per line"></textarea>
+      <div id="impPlain" hidden>
+        <div class="seg" role="radiogroup" aria-label="What are these creators?">
+          <label><input type="radio" name="impMode" value="sent" checked>Already messaged</label>
+          <label><input type="radio" name="impMode" value="list">Add to my list</label>
+        </div>
+        <div class="row" id="impDateRow"><label for="impDate" style="margin:0;font-weight:600">Messaged on</label><input type="date" id="impDate"></div>
+      </div>
+      <p class="preview" id="impPreview" aria-live="polite"></p>
+      <div class="row" style="margin-top:10px"><button class="pri" id="doImport" disabled>Import</button><button id="clearImport">Clear</button></div>
+    </section>
+  </div>
+
+  <div id="teamView" hidden>
+    <p class="sub">Everyone's reachouts, live. Becca only sees her own list and numbers.</p>
+    <div class="people" id="people"></div>
+    <section class="card mt">
+      <div class="top" style="margin-bottom:6px"><h2>Last 14 days</h2>
+        <div class="legend"><span><i class="dot danny"></i>Danny</span><span><i class="dot becca"></i>Becca</span></div></div>
+      <div class="days" id="teamDays"></div>
+    </section>
+    <section class="card mt">
+      <div class="top">
+        <h2 id="teamLogTitle">Sent today</h2>
+        <div class="row">
+          <button class="f" data-tf="all" aria-pressed="true">Both</button>
+          <button class="f" data-tf="danny" aria-pressed="false">Danny</button>
+          <button class="f" data-tf="becca" aria-pressed="false">Becca</button>
+          <button id="teamShowAll" aria-pressed="false">Show all days</button>
+          <button id="teamCopy">Copy log</button>
+        </div>
+      </div>
+      <div class="logwrap"><table><thead><tr><th>#</th><th>Creator</th><th>By</th><th>Sent</th></tr></thead><tbody id="teamLog"></tbody></table></div>
+    </section>
+    <section class="card mt">
+      <div class="top"><h2>Becca's list</h2><span class="hint" style="margin:0" id="beccaListSum"></span></div>
+      <div class="logwrap"><table><thead><tr><th>#</th><th>Creator</th><th>Status</th></tr></thead><tbody id="beccaList"></tbody></table></div>
+    </section>
+  </div>
+</main>
+<div class="toast" id="toast" role="status"></div>
+<script>
+{
+const CFG={apiKey:"AIzaSyD-RetNOAIGOgaoO-fd3c-CUormu0g5438",authDomain:"reachouts-hub.firebaseapp.com",projectId:"reachouts-hub",storageBucket:"reachouts-hub.firebasestorage.app",messagingSenderId:"243531346726",appId:"1:243531346726:web:519a1a29fcaf82ef1847e7"};
+const SDK='13.4.0';
+const PEOPLE={danny:'Danny',becca:'Becca'};
+const OTHER={danny:'becca',becca:'danny'};
+const DEFAULT_MSG="What’s up bro! Caught your live earlier and wanted to connect since I've also livestreamed a lot too. What's your favorite part of streaming so far?";
+const OLD={items:'creatorLinkHub.v1',msg:'creatorLinkHub.msg',log:'creatorLinkHub.log',goal:'creatorLinkHub.goal'};
+const blank=()=>({items:[],msg:DEFAULT_MSG,goal:0,log:[],hubServer:false,daysServer:false,daysLoaded:false,pending:false});
+const D={danny:blank(),becca:blank()};
+let me=null,view='mine',prev=null,hideDone=false,selDay=null,showAll=false,teamSel=null,teamAll=false,teamFilter='all';
+let fs=null,db=null,hubTimer=null,hubDirty=false,syncErr=null,started=false;
+
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const lsGet=k=>{try{return localStorage.getItem(k)}catch(e){return null}};
+const lsSet=(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}};
+const pad=n=>String(n).padStart(2,'0');
+/* Days are always counted on Central time, whatever clock the phone or computer uses, so every device files a send under the same day. */
+const TZ='America/Chicago';let DKF=null;try{DKF=new Intl.DateTimeFormat('en-US',{timeZone:TZ,year:'numeric',month:'2-digit',day:'2-digit'})}catch(e){}
+const dayKey=t=>{const d=new Date(t);if(DKF){try{const p={};for(const x of DKF.formatToParts(d))p[x.type]=x.value;if(p.year&&p.month&&p.day)return p.year+'-'+p.month+'-'+p.day}catch(e){}}return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate())};
+const keyToDate=k=>{const [y,m,d]=k.split('-').map(Number);return new Date(y,m-1,d)};
+const todayKey=()=>dayKey(Date.now());
+const fmtTime=t=>new Date(t).toLocaleTimeString([], {hour:'numeric',minute:'2-digit'});
+const fmtDay=k=>keyToDate(k).toLocaleDateString([], {weekday:'short',month:'short',day:'numeric'});
+const cleanItems=a=>Array.isArray(a)?a.filter(x=>x&&typeof x.u==='string').map(x=>({u:x.u.slice(0,60),o:!!x.o,c:!!x.c})):[];
+/* One log entry per creator: keep the earliest send, drop any repeats. */
+const dedupeLog=a=>{const s=new Set(),o=[];for(const x of [...a].sort((p,q)=>p.t-q.t)){const k=x.u.toLowerCase();if(s.has(k))continue;s.add(k);o.push(x)}return o};
+const cleanLog=a=>dedupeLog(Array.isArray(a)?a.filter(x=>x&&typeof x.u==='string'&&typeof x.t==='number').map(x=>({u:x.u.slice(0,60),t:x.t})):[]);
+const clampGoal=g=>Math.max(0,Math.min(999,parseInt(g,10)||0));
+const lc=s=>s.toLowerCase();
+const STANDALONE=(window.navigator.standalone===true)||(window.matchMedia&&matchMedia('(display-mode: standalone)').matches);
+const LT=STANDALONE?'':' target="_blank" rel="noopener"';
+const tiktok=u=>'https://www.tiktok.com/@'+encodeURIComponent(u);
+
+function toast(t){const el=$('toast');el.textContent=t;el.classList.add('on');clearTimeout(toast.t);toast.t=setTimeout(()=>el.classList.remove('on'),2000)}
+function setSync(kind,text){const p=$('sync');p.className='pill '+kind;p.textContent=text}
+function updateStatus(){
+  if(!fs){setSync('warn','Saved on this device only');return}
+  if(syncErr){setSync('bad',syncErr);return}
+  const all=['danny','becca'].every(p=>D[p].hubServer&&D[p].daysServer);
+  if(!navigator.onLine){setSync('warn','Offline · will sync when back');return}
+  if(D[me]&&D[me].pending){setSync('','Saving…');return}
+  setSync(all?'ok':'',all?'Live · synced':'Syncing…');
+}
+
+/* ---------- local cache (instant start + offline fallback) ---------- */
+function cache(p){const x=D[p];lsSet('rh.cache.'+p,JSON.stringify({items:x.items,msg:x.msg,goal:x.goal,log:x.log}))}
+function loadCache(p){try{const c=JSON.parse(lsGet('rh.cache.'+p)||'null');if(c){const x=D[p];x.items=cleanItems(c.items);x.log=cleanLog(c.log);if(typeof c.msg==='string')x.msg=c.msg;x.goal=clampGoal(c.goal)}}catch(e){}}
+
+/* ---------- writes (only ever to the signed-in person's own data) ---------- */
+function saveHub(){
+  cache(me);
+  if(!fs)return;
+  const p=me;hubDirty=true;clearTimeout(hubTimer);
+  hubTimer=setTimeout(()=>{
+    const x=D[p];hubDirty=false;
+    fs.setDoc(fs.doc(db,'hub',p),{items:x.items.map(i=>({u:i.u,o:i.o,c:!!i.c})),msg:x.msg,goal:x.goal,updated:Date.now()})
+      .then(()=>{syncErr=null;updateStatus()}).catch(onWriteErr);
+  },450);
+}
+function saveDay(k){
+  cache(me);
+  if(!fs)return;
+  D[me].log=dedupeLog(D[me].log);const entries=D[me].log.filter(x=>dayKey(x.t)===k).map(x=>({u:x.u,t:x.t}));
+  const ref=fs.doc(db,'hub',me,'days',k);
+  (entries.length?fs.setDoc(ref,{day:k,entries}):fs.deleteDoc(ref)).then(()=>{syncErr=null;updateStatus()}).catch(onWriteErr);
+}
+function onWriteErr(e){syncErr=(e&&e.code==='permission-denied')?'Sync refused · saved here':'Sync problem · saved here';updateStatus()}
+
+/* ---------- live subscriptions ---------- */
+function subscribe(p){
+  const x=D[p];
+  fs.onSnapshot(fs.doc(db,'hub',p),{includeMetadataChanges:true},snap=>{
+    if(!snap.metadata.fromCache)x.hubServer=true;
+    if(p===me)x.pending=snap.metadata.hasPendingWrites;
+    if(p===me&&(hubDirty||snap.metadata.hasPendingWrites)){updateStatus();return}
+    if(snap.exists()){
+      const d=snap.data()||{};
+      x.items=cleanItems(d.items);x.msg=typeof d.msg==='string'?d.msg:DEFAULT_MSG;x.goal=clampGoal(d.goal);
+      if(p===me&&document.activeElement!==$('msg'))$('msg').value=x.msg;
+    }else if(!snap.metadata.fromCache&&p===me&&(x.items.length||x.msg!==DEFAULT_MSG||x.goal)){saveHub()}
+    cache(p);maybeMigrate();renderAll();updateStatus();
+  },err=>{syncErr='Can’t reach sync · saved here';updateStatus()});
+  fs.onSnapshot(fs.collection(db,'hub',p,'days'),{includeMetadataChanges:true},qs=>{
+    if(qs.metadata.fromCache&&qs.empty&&!x.daysLoaded)return;
+    x.daysLoaded=true;if(!qs.metadata.fromCache)x.daysServer=true;
+    const L=[];qs.forEach(d=>{const b=d.data();if(b&&Array.isArray(b.entries))L.push(...cleanLog(b.entries))});
+    x.log=dedupeLog(L);
+    cache(p);maybeMigrate();renderAll();updateStatus();
+  },err=>{syncErr='Can’t reach sync · saved here';updateStatus()});
+}
+async function connect(){
+  try{
+    if(window.__FSMOCK){fs=window.__FSMOCK;db=fs.db}
+    else{
+      const [a,f]=await Promise.all([import('https://www.gstatic.com/firebasejs/'+SDK+'/firebase-app.js'),import('https://www.gstatic.com/firebasejs/'+SDK+'/firebase-firestore.js')]);
+      const app=a.initializeApp(CFG);
+      let d;try{d=f.initializeFirestore(app,{localCache:f.persistentLocalCache({tabManager:f.persistentMultipleTabManager()})})}catch(e){d=f.getFirestore(app)}
+      fs=f;db=d;
+    }
+  }catch(e){fs=null;updateStatus();return}
+  subscribe('danny');subscribe('becca');updateStatus();
+  setTimeout(()=>{if(!['danny','becca'].every(p=>D[p].hubServer&&D[p].daysServer)&&!syncErr){setSync('warn','Can’t reach sync yet · saved here')}},12000);
+}
+window.addEventListener('online',updateStatus);window.addEventListener('offline',updateStatus);
+
+/* ---------- one-time move of Danny's earlier single-user data into the shared account ---------- */
+function maybeMigrate(){
+  if(me!=='danny'||!fs||lsGet('rh.migrated'))return;
+  const x=D.danny;if(!(x.hubServer&&x.daysServer))return;
+  lsSet('rh.migrated','1');
+  let items=[],log=[],msg=null,goal=0;
+  try{items=cleanItems(JSON.parse(lsGet(OLD.items)||'[]'))}catch(e){}
+  try{log=cleanLog(JSON.parse(lsGet(OLD.log)||'[]'))}catch(e){}
+  msg=lsGet(OLD.msg);goal=clampGoal(lsGet(OLD.goal));
+  const have=new Set(x.items.map(i=>lc(i.u))),sent=new Set(x.log.map(i=>lc(i.u)));
+  let ni=0,nl=0;const days=new Set();
+  for(const i of items)if(!have.has(lc(i.u))){have.add(lc(i.u));x.items.push(i);ni++}
+  for(const e of log)if(!sent.has(lc(e.u))){sent.add(lc(e.u));x.log.push(e);days.add(dayKey(e.t));nl++}
+  x.log.sort((a,b)=>a.t-b.t);
+  let hub=ni>0;
+  if(msg&&msg!==DEFAULT_MSG&&x.msg===DEFAULT_MSG){x.msg=msg;$('msg').value=msg;hub=true}
+  if(goal&&!x.goal){x.goal=goal;hub=true}
+  if(hub)saveHub();
+  days.forEach(saveDay);
+  if(ni||nl)toast('Moved '+nl+' sent and '+ni+' creators from this device into the shared app');
+}
+
+/* ---------- parsing & list actions ---------- */
+function parse(text){
+  const out=[];
+  for(let line of text.split(/\r?\n/)){
+    if(line.includes('\t'))line=line.split('\t')[0];
+    for(let tok of line.split(/[,\s]+/)){
+      tok=tok.trim();if(!tok)continue;
+      const m=tok.match(/tiktok\.com\/@([^/?#\s]+)/i);
+      let u=m?m[1]:tok.replace(/^@+/,'');
+      u=u.replace(/[^A-Za-z0-9._]/g,'').replace(/\.+$/,'');
+      if(!u||/^username$/i.test(u))continue;
+      out.push(u);
+    }
+  }
+  return out;
+}
+const teamSent=()=>new Set([...D.danny.log,...D.becca.log].map(x=>lc(x.u)));
+function snapshot(){prev=JSON.stringify(D[me].items);$('undo').hidden=false}
+function addFrom(replace){
+  const names=parse($('paste').value);
+  if(!names.length){toast('No usernames found');return}
+  snapshot();
+  const x=D[me];if(replace)x.items=[];
+  const have=new Set(x.items.map(i=>lc(i.u))),contacted=teamSent(),theirs=new Set(D[OTHER[me]].items.map(i=>lc(i.u)));
+  let added=0,dup=0,done=0,other=0;
+  for(const u of names){const k=lc(u);if(have.has(k)){dup++;continue}if(contacted.has(k)){done++;continue}if(theirs.has(k)){other++;continue}have.add(k);x.items.push({u,o:false});added++}
+  saveHub();render();$('paste').value='';
+  toast(added+' added'+(done?' · '+done+' already messaged':'')+(other?' · '+other+' on '+(me==='danny'?"Becca's":"the team's")+' list':'')+(dup?' · '+dup+' duplicate'+(dup>1?'s':''):''));
+}
+function toggleSent(u){
+  const x=D[me],k=lc(u),j=x.log.findIndex(e=>lc(e.u)===k);
+  if(j<0){const t=Date.now();x.log.push({u,t});saveDay(dayKey(t));selDay=todayKey();toast('Logged · '+x.log.filter(e=>dayKey(e.t)===todayKey()).length+' today')}
+  else{const r=x.log.splice(j,1)[0];saveDay(dayKey(r.t));toast('Removed @'+r.u+' from log')}
+  renderAll();
+}
+async function copyText(t,ok){try{await navigator.clipboard.writeText(t);if(ok)toast(ok);return true}catch(e){toast('Copy was blocked by the browser');return false}}
+
+/* ---------- rendering: my view ---------- */
+function counts(log){const c={};for(const x of log){const k=dayKey(x.t);c[k]=(c[k]||0)+1}return c}
+function last14(){const [y,m,d]=todayKey().split('-').map(Number);const ks=[];for(let i=0;i<14;i++){const u=new Date(Date.UTC(y,m-1,d-i));ks.push(u.getUTCFullYear()+'-'+pad(u.getUTCMonth()+1)+'-'+pad(u.getUTCDate()))}return ks}
+function render(){
+  if(!me)return;
+  const x=D[me],q=$('q').value.trim().toLowerCase().replace(/^@/,'');
+  const S=new Set(x.log.map(e=>lc(e.u))),O=new Set(D[OTHER[me]].log.map(e=>lc(e.u)));
+  const isS=i=>S.has(lc(i.u));
+  const done=x.items.filter(isS).length;
+  $('count').innerHTML=x.items.length+' creator'+(x.items.length===1?'':'s')+' <span>· '+done+' sent</span>';
+  $('bar').style.width=x.items.length?(done/x.items.length*100)+'%':'0';
+  if(!x.items.length){$('list').innerHTML='<li class="empty">Your list is empty. Paste some usernames to get started.</li>';return}
+  const rows=x.items.map((it,i)=>({it,i})).filter(({it})=>(!q||lc(it.u).includes(q))&&!(hideDone&&isS(it)));
+  if(!rows.length){$('list').innerHTML='<li class="empty">'+(hideDone&&!q?'Everyone on this list is marked sent.':'No matches.')+'</li>';return}
+  $('list').innerHTML=rows.map(({it,i})=>{const s=isS(it),o=!s&&O.has(lc(it.u));return(
+    '<li class="'+(s?'done':'')+'"><span class="n">'+(i+1)+'</span>'+
+    '<a href="'+tiktok(it.u)+'"'+LT+' data-i="'+i+'">@'+esc(it.u)+
+      (o?'<span class="tag warn">'+(me==='danny'?'Becca messaged':'already messaged')+'</span>':(it.o&&!s?'<span class="tag">opened</span>':''))+'</a>'+
+    '<a class="cbtn'+(it.c?' on':'')+'" href="'+tiktok(it.u)+'"'+LT+' data-cm="'+i+'" aria-label="Copy comment and open @'+esc(it.u)+'">'+(it.c?'✓ Comment':'Comment')+'</a>'+
+    '<button class="chk" data-c="'+i+'" aria-pressed="'+s+'" aria-label="'+(s?'Undo sent for':'Log message sent to')+' @'+esc(it.u)+'">'+(s?'✓ Sent':'Sent')+'</button>'+
+    '<button class="x" data-r="'+i+'" aria-label="Remove @'+esc(it.u)+'">×</button></li>')}).join('');
+}
+function renderTally(){
+  const x=D[me],c=counts(x.log),ks=last14(),tk=ks[0],n=k=>c[k]||0;
+  const today=n(tk),week=ks.slice(0,7).reduce((a,k)=>a+n(k),0);
+  $('tToday').innerHTML=today+(x.goal?'<small>/ '+x.goal+'</small>':'');
+  $('tYest').textContent=n(ks[1]);$('tWeek').textContent=week;$('tAll').textContent=x.log.length;
+  $('goalwrap').hidden=!x.goal;$('goalfill').style.width=x.goal?Math.min(100,today/x.goal*100)+'%':'0';
+  if(document.activeElement!==$('goal'))$('goal').value=x.goal||'';
+  const best=Math.max(0,...ks.map(n));
+  $('avg').textContent='avg '+(week/7).toFixed(1)+'/day this week'+(best?' · best '+best:'');
+  const max=Math.max(1,x.goal,best);
+  if(!selDay)selDay=tk;
+  $('days').innerHTML=ks.map(k=>{const v=n(k);return(
+    '<button class="day'+(k===selDay&&!showAll?' sel':'')+(k===tk?' isToday':'')+'" data-day="'+k+'" aria-label="'+esc(fmtDay(k))+': '+v+' sent">'+
+    '<span class="lbl">'+(k===tk?'Today':esc(fmtDay(k)))+'</span>'+
+    '<span class="track"><span class="fill '+me+'" style="width:'+(v/max*100)+'%"></span>'+(x.goal?'<span class="goalmark" style="left:calc('+(x.goal/max*100)+'% - 1px)"></span>':'')+'</span>'+
+    '<span class="c">'+v+'</span></button>')}).join('');
+}
+function renderLog(){
+  if(!me)return;
+  renderTally();
+  const x=D[me],tk=todayKey();
+  const rows=x.log.map((e,i)=>({e,i})).filter(({e})=>showAll||dayKey(e.t)===selDay);
+  $('logTitle').textContent=showAll?'All messages sent':(selDay===tk?'Sent today':'Sent '+fmtDay(selDay));
+  $('showall').textContent=showAll?'Show one day':'Show all days';$('showall').setAttribute('aria-pressed',showAll);
+  if(!rows.length){$('logbody').innerHTML='<tr><td colspan="4" style="color:var(--mute);text-align:center;padding:24px">'+(showAll?'No messages logged yet.':'Nothing sent on this day.')+'</td></tr>';return}
+  $('logbody').innerHTML=rows.reverse().map(({e,i},n)=>
+    '<tr><td class="t">'+(rows.length-n)+'</td><td><a href="'+tiktok(e.u)+'"'+LT+'>@'+esc(e.u)+'</a></td>'+
+    '<td class="t">'+esc((showAll?fmtDay(dayKey(e.t))+' · ':'')+fmtTime(e.t))+'</td>'+
+    '<td class="a"><button class="x" data-l="'+i+'" aria-label="Remove log entry for @'+esc(e.u)+'">×</button></td></tr>').join('');
+}
+
+/* ---------- rendering: team (manager) view ---------- */
+function renderTeam(){
+  if(me!=='danny')return;
+  const ks=last14(),tk=ks[0];
+  const C={danny:counts(D.danny.log),becca:counts(D.becca.log)};
+  const n=(p,k)=>C[p][k]||0;
+  $('people').innerHTML=['danny','becca'].map(p=>{
+    const x=D[p],week=ks.slice(0,7).reduce((a,k)=>a+n(p,k),0),S=new Set(x.log.map(e=>lc(e.u)));
+    const listSent=x.items.filter(i=>S.has(lc(i.u))).length;
+    return '<section class="card pcard"><h2><span class="dot '+p+'"></span>'+PEOPLE[p]+'</h2>'+
+      '<div class="big '+p+'">'+n(p,tk)+(x.goal?'<small>/ '+x.goal+'</small>':'')+'</div>'+
+      '<div class="minis"><div class="mini"><b>'+n(p,ks[1])+'</b><span>yesterday</span></div><div class="mini"><b>'+week+'</b><span>last 7 days</span></div><div class="mini"><b>'+x.log.length+'</b><span>all time</span></div></div>'+
+      '<div class="listline">'+x.items.length+' on list · '+listSent+' sent · '+(x.items.length-listSent)+' to go</div></section>';
+  }).join('');
+  const max=Math.max(1,...ks.map(k=>Math.max(n('danny',k),n('becca',k))));
+  if(!teamSel)teamSel=tk;
+  $('teamDays').innerHTML=ks.map(k=>{const a=n('danny',k),b=n('becca',k);return(
+    '<button class="day two'+(k===teamSel&&!teamAll?' sel':'')+(k===tk?' isToday':'')+'" data-tday="'+k+'" aria-label="'+esc(fmtDay(k))+': Danny '+a+', Becca '+b+'">'+
+    '<span class="lbl">'+(k===tk?'Today':esc(fmtDay(k)))+'</span>'+
+    '<span class="bars"><span class="track"><span class="fill danny" style="width:'+(a/max*100)+'%"></span></span><span class="track"><span class="fill becca" style="width:'+(b/max*100)+'%"></span></span></span>'+
+    '<span class="c">'+a+' · '+b+'</span></button>')}).join('');
+  const rows=[];
+  for(const p of ['danny','becca'])if(teamFilter==='all'||teamFilter===p)for(const e of D[p].log)if(teamAll||dayKey(e.t)===teamSel)rows.push({p,e});
+  rows.sort((a,b)=>b.e.t-a.e.t);
+  $('teamLogTitle').textContent=(teamAll?'All messages sent':(teamSel===tk?'Sent today':'Sent '+fmtDay(teamSel)))+' · '+rows.length;
+  $('teamShowAll').textContent=teamAll?'Show one day':'Show all days';$('teamShowAll').setAttribute('aria-pressed',teamAll);
+  document.querySelectorAll('[data-tf]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.tf===teamFilter));
+  $('teamLog').innerHTML=rows.length?rows.map(({p,e},i)=>
+    '<tr><td class="t">'+(rows.length-i)+'</td><td><a href="'+tiktok(e.u)+'"'+LT+'>@'+esc(e.u)+'</a></td>'+
+    '<td><span class="me"><span class="dot '+p+'"></span>'+PEOPLE[p]+'</span></td>'+
+    '<td class="t">'+esc((teamAll?fmtDay(dayKey(e.t))+' · ':'')+fmtTime(e.t))+'</td></tr>').join('')
+    :'<tr><td colspan="4" style="color:var(--mute);text-align:center;padding:24px">Nothing sent'+(teamAll?' yet.':' on this day.')+'</td></tr>';
+  const B=D.becca,BS=new Set(B.log.map(e=>lc(e.u))),bs=B.items.filter(i=>BS.has(lc(i.u))).length;
+  $('beccaListSum').textContent=B.items.length+' creators · '+bs+' sent';
+  $('beccaList').innerHTML=B.items.length?B.items.map((it,i)=>{const s=BS.has(lc(it.u));return(
+    '<tr><td class="t">'+(i+1)+'</td><td><a href="'+tiktok(it.u)+'"'+LT+'>@'+esc(it.u)+'</a></td>'+
+    '<td><span class="st '+(s?'sent':it.o?'opened':'todo')+'">'+(s?'Sent':it.o?'Opened':'Not yet')+(it.c?' · commented':'')+'</span></td></tr>')}).join('')
+    :'<tr><td colspan="3" style="color:var(--mute);text-align:center;padding:24px">Becca hasn\'t added any creators yet.</td></tr>';
+}
+function renderAll(){render();renderLog();renderTeam()}
+
+/* ---------- who's using it ---------- */
+function setMe(p){
+  if(hubTimer&&hubDirty){clearTimeout(hubTimer);const q=me,x=D[q];hubDirty=false;if(fs&&q)fs.setDoc(fs.doc(db,'hub',q),{items:x.items.map(i=>({u:i.u,o:i.o,c:!!i.c})),msg:x.msg,goal:x.goal,updated:Date.now()}).catch(onWriteErr)}
+  me=p;lsSet('rh.me',p);$('picker').hidden=true;
+  $('meLabel').innerHTML='<span class="dot '+p+'"></span>'+PEOPLE[p];
+  $('tabs').hidden=p!=='danny';
+  if(p!=='danny')view='mine';
+  $('msg').value=D[p].msg;try{loadCmsg()}catch(e){}selDay=null;showAll=false;prev=null;$('undo').hidden=true;
+  showView(view);maybeMigrate();renderAll();updateStatus();
+}
+function showView(v){
+  view=v;lsSet('rh.view',v);
+  $('mineView').hidden=v!=='mine';$('teamView').hidden=v!=='team';
+  $('tabMine').setAttribute('aria-selected',v==='mine');$('tabTeam').setAttribute('aria-selected',v==='team');
+}
+document.querySelectorAll('[data-pick]').forEach(b=>b.onclick=()=>setMe(b.dataset.pick));
+$('switchUser').onclick=()=>{$('picker').hidden=false};
+$('tabMine').onclick=()=>showView('mine');
+$('tabTeam').onclick=()=>{showView('team');renderTeam()};
+
+/* ---------- events ---------- */
+$('add').onclick=()=>addFrom(false);
+$('replace').onclick=()=>addFrom(true);
+$('paste').addEventListener('keydown',e=>{if(e.key==='Enter'&&(e.metaKey||e.ctrlKey)){e.preventDefault();addFrom(false)}});
+$('q').oninput=render;
+$('hide').onclick=()=>{hideDone=!hideDone;$('hide').setAttribute('aria-pressed',hideDone);$('hide').textContent=hideDone?'Show sent':'Hide sent';render()};
+$('list').addEventListener('click',e=>{
+  const c=e.target.closest('[data-c]'),r=e.target.closest('[data-r]'),a=e.target.closest('a[data-i]'),cm=e.target.closest('a[data-cm]');
+  const x=D[me];
+  if(cm){const it=x.items[+cm.dataset.cm];copyText($('cmsg').value,'Comment copied · opening @'+it.u);if(!it.c){it.c=true;saveHub();setTimeout(render,50)}return}
+  if(c)toggleSent(x.items[+c.dataset.c].u);
+  else if(r){snapshot();const it=x.items.splice(+r.dataset.r,1)[0];saveHub();render();toast('Removed @'+it.u)}
+  else if(a){
+    const it=x.items[+a.dataset.i];
+    copyText($('msg').value,'Message copied · opening @'+it.u);
+    if(!it.o){it.o=true;saveHub();setTimeout(render,50)}
+  }
+});
+$('days').addEventListener('click',e=>{const b=e.target.closest('[data-day]');if(!b)return;selDay=b.dataset.day;showAll=false;renderLog()});
+$('showall').onclick=()=>{showAll=!showAll;renderLog()};
+$('logbody').addEventListener('click',e=>{const b=e.target.closest('[data-l]');if(!b)return;const r=D[me].log.splice(+b.dataset.l,1)[0];saveDay(dayKey(r.t));renderAll();toast('Removed @'+r.u+' from log')});
+$('msg').addEventListener('input',()=>{D[me].msg=$('msg').value;saveHub()});
+$('copymsg').onclick=()=>copyText($('msg').value,'Message copied');
+const DEFAULT_CMSG="Hey! Been seeing you pop up on my fyp a lot recently! Shot you a dm!";
+const loadCmsg=()=>{const v=lsGet('rh.cmsg.'+me);$('cmsg').value=v==null?DEFAULT_CMSG:v};
+$('cmsg').addEventListener('input',()=>lsSet('rh.cmsg.'+me,$('cmsg').value));
+$('copycmsg').onclick=()=>copyText($('cmsg').value,'Comment copied');
+$('resetcmsg').onclick=()=>{$('cmsg').value=DEFAULT_CMSG;lsSet('rh.cmsg.'+me,DEFAULT_CMSG);toast('Comment reset')};
+if(me)loadCmsg();
+$('resetmsg').onclick=()=>{D[me].msg=DEFAULT_MSG;$('msg').value=DEFAULT_MSG;saveHub();toast('Message reset')};
+$('goal').addEventListener('change',()=>{D[me].goal=clampGoal($('goal').value);saveHub();renderAll()});
+$('copy').onclick=()=>{const x=D[me];if(!x.items.length){toast('Nothing to copy');return}copyText(x.items.map(i=>i.u).join('\n'),'Copied '+x.items.length+' usernames')};
+$('clear').onclick=()=>{const x=D[me];if(!x.items.length)return;snapshot();x.items=[];saveHub();render();toast('List cleared · Undo to restore')};
+$('undo').onclick=()=>{if(prev==null)return;D[me].items=cleanItems(JSON.parse(prev));prev=null;$('undo').hidden=true;saveHub();render();toast('Restored')};
+/* ---------- import from earlier versions ---------- */
+const LOGLINE=/^(\d{4})-(\d{2})-(\d{2})\t(\d{1,2}):(\d{2})\s*([AaPp])?\.?\s*[Mm]?\.?\t@?([A-Za-z0-9._]+)(?:\t(Danny|Becca))?\s*$/;
+function readImport(text){
+  text=text.trim();
+  if(!text)return{kind:'empty'};
+  if(text.startsWith('{')){
+    try{const d=JSON.parse(text);return{kind:'backup',items:cleanItems(d.items),log:cleanLog(d.log),msg:typeof d.msg==='string'?d.msg:null,goal:clampGoal(d.goal)}}
+    catch(e){return{kind:'bad'}}
+  }
+  const log=[];let other=0;
+  for(const line of text.split(/\r?\n/)){
+    const m=line.trim().match(LOGLINE);if(!m)continue;
+    if(m[8]&&m[8].toLowerCase()!==me){other++;continue}
+    let hr=+m[4];const ap=m[6]&&m[6].toLowerCase();
+    if(ap==='p'&&hr<12)hr+=12;if(ap==='a'&&hr===12)hr=0;
+    log.push({u:m[7],t:new Date(+m[1],+m[2]-1,+m[3],hr,+m[5]).getTime()});
+  }
+  if(log.length||other)return{kind:'log',log,other};
+  const names=parse(text.split(/\r?\n/).filter(l=>!/^(daily totals|messages)$/i.test(l.trim())&&!/^\d{4}-\d{2}-\d{2}\t\d+$/.test(l.trim())).join('\n'));
+  return names.length?{kind:'plain',names}:{kind:'bad'};
+}
+function impMode(){const r=document.querySelector('input[name=impMode]:checked');return r?r.value:'sent'}
+function previewImport(){
+  const r=readImport($('impText').value),p=$('impPreview');
+  $('impPlain').hidden=r.kind!=='plain';
+  $('impDateRow').hidden=impMode()!=='sent';
+  $('doImport').disabled=!(r.kind==='backup'||r.kind==='plain'||(r.kind==='log'&&r.log.length));
+  p.textContent={empty:'',bad:'Couldn’t find usernames or log lines in that.',
+    backup:r.kind==='backup'&&('Backup found: '+r.log.length+' sent and '+r.items.length+' creators on a list.'),
+    log:r.kind==='log'&&(r.log.length+' sent message'+(r.log.length===1?'':'s')+' found'+(r.other?' · '+r.other+' belong to '+PEOPLE[OTHER[me]]+' and will be skipped':'')+'.'),
+    plain:r.kind==='plain'&&(r.names.length+' creator'+(r.names.length===1?'':'s')+' found.')}[r.kind]||'';
+}
+function importNow(){
+  const r=readImport($('impText').value),x=D[me];
+  const sent=new Set(x.log.map(e=>lc(e.u))),have=new Set(x.items.map(i=>lc(i.u)));
+  const days=new Set();let nl=0,ni=0,skipped=0,hub=false;
+  const addSent=e=>{const k=lc(e.u);if(sent.has(k)){skipped++;return}sent.add(k);x.log.push(e);days.add(dayKey(e.t));nl++};
+  const addItem=i=>{const k=lc(i.u);if(have.has(k)){skipped++;return}have.add(k);x.items.push({u:i.u,o:!!i.o});ni++;hub=true};
+  if(r.kind==='backup'){
+    r.log.forEach(addSent);r.items.forEach(addItem);
+    if(r.msg&&r.msg!==DEFAULT_MSG&&x.msg===DEFAULT_MSG){x.msg=r.msg;$('msg').value=r.msg;hub=true}
+    if(r.goal&&!x.goal){x.goal=r.goal;hub=true}
+  }else if(r.kind==='log'){r.log.forEach(addSent)}
+  else if(r.kind==='plain'){
+    if(impMode()==='sent'){
+      const v=$('impDate').value||todayKey(),[y,m,d]=v.split('-').map(Number);
+      const base=new Date(y,m-1,d,12,0).getTime();
+      r.names.forEach((u,i)=>addSent({u,t:base+i*1000}));
+    }else r.names.forEach(u=>addItem({u}));
+  }else{toast('Nothing to import');return}
+  x.log.sort((a,b)=>a.t-b.t);
+  if(hub)saveHub();
+  days.forEach(saveDay);
+  $('impText').value='';previewImport();renderAll();
+  toast('Imported '+[nl?nl+' sent':'',ni?ni+' creator'+(ni===1?'':'s'):''].filter(Boolean).join(' · ')+(nl||ni?'':'nothing new')+(skipped?' · '+skipped+' already there':''));
+}
+$('impText').addEventListener('input',previewImport);
+document.querySelectorAll('input[name=impMode]').forEach(i=>i.addEventListener('change',previewImport));
+$('doImport').onclick=importNow;
+$('clearImport').onclick=()=>{$('impText').value='';previewImport()};
+$('impDate').value=todayKey();
+$('backup').onclick=()=>{const x=D[me];copyText(JSON.stringify({app:'reachouts',v:2,person:me,exported:new Date().toISOString(),goal:x.goal,msg:x.msg,items:x.items,log:x.log}),'Backup copied · paste it into Notes')};
+
+function logText(entries){
+  const c={};for(const r of entries){const k=dayKey(r.e.t);c[k]=(c[k]||0)+1}
+  return 'Daily totals\n'+Object.keys(c).sort().map(k=>k+'\t'+c[k]).join('\n')+'\n\nMessages\n'+entries.map(r=>dayKey(r.e.t)+'\t'+fmtTime(r.e.t)+'\t'+r.e.u+(r.p?'\t'+PEOPLE[r.p]:'')).join('\n');
+}
+$('copylog').onclick=()=>{const L=D[me].log;if(!L.length){toast('Log is empty');return}copyText(logText(L.map(e=>({e}))),'Copied '+L.length+' entries with daily totals')};
+$('teamDays').addEventListener('click',e=>{const b=e.target.closest('[data-tday]');if(!b)return;teamSel=b.dataset.tday;teamAll=false;renderTeam()});
+$('teamShowAll').onclick=()=>{teamAll=!teamAll;renderTeam()};
+document.querySelectorAll('[data-tf]').forEach(b=>b.onclick=()=>{teamFilter=b.dataset.tf;renderTeam()});
+$('teamCopy').onclick=()=>{const rows=[];for(const p of ['danny','becca'])for(const e of D[p].log)rows.push({p,e});if(!rows.length){toast('Log is empty');return}rows.sort((a,b)=>a.e.t-b.e.t);copyText(logText(rows),'Copied '+rows.length+' team entries')};
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)renderAll()});
+
+if('serviceWorker' in navigator&&location.protocol==='https:'){window.addEventListener('load',()=>{navigator.serviceWorker.register('sw.js').catch(()=>{})})}
+
+/* ---------- start ---------- */
+loadCache('danny');loadCache('becca');
+view=lsGet('rh.view')==='team'?'team':'mine';
+const saved=lsGet('rh.me');
+if(saved==='danny'||saved==='becca')setMe(saved);else{$('picker').hidden=false;setSync('','Starting…')}
+connect();
+}
+</script>
+</body>
+</html>
