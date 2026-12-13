@@ -323,8 +323,23 @@ const dedupeLog=a=>{const s=new Set(),o=[];for(const x of [...a].sort((p,q)=>p.t
 const cleanLog=a=>dedupeLog(Array.isArray(a)?a.filter(x=>x&&typeof x.u==='string'&&typeof x.t==='number').map(x=>({u:x.u.slice(0,60),t:x.t})):[]);
 const clampGoal=g=>Math.max(0,Math.min(999,parseInt(g,10)||0));
 const lc=s=>s.toLowerCase();
+const IOS=/iP(?:hone|ad|od)/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
 const STANDALONE=(window.navigator.standalone===true)||(window.matchMedia&&matchMedia('(display-mode: standalone)').matches);
-const LT=STANDALONE?'':' target="_blank" rel="noopener"';
+/*
+  Profile links always point at https://www.tiktok.com/@user (www is the host in
+  TikTok's universal-link file; tiktok.com without www redirects and the app then
+  opens on For You). Mac is unchanged: a new tab in a browser, the same window in
+  an installed app.
+  On iPhone the TikTok app also claims the bare "/" path, so a handoff that drops
+  /@username lands on For You.
+  Home-screen app: a target-less link navigates inside the web app, and that
+  handoff drops the path. target=_blank leaves the web app. rel=opener is required
+  because a blank target otherwise implies noopener, and that new window is opened
+  blank before the profile URL is applied.
+  iOS Safari: target=_blank rel=noopener is the handoff that drops the path. A
+  plain top-level link is the tap iOS gives TikTok with /@username intact.
+*/
+const LT=IOS?(STANDALONE?' target="_blank" rel="opener"':''):(STANDALONE?'':' target="_blank" rel="noopener"');
 const tiktok=u=>'https://www.tiktok.com/@'+encodeURIComponent(u);
 
 function toast(t){const el=$('toast');el.textContent=t;el.classList.add('on');clearTimeout(toast.t);toast.t=setTimeout(()=>el.classList.remove('on'),2000)}
@@ -343,15 +358,23 @@ function cache(p){const x=D[p];lsSet('rh.cache.'+p,JSON.stringify({items:x.items
 function loadCache(p){try{const c=JSON.parse(lsGet('rh.cache.'+p)||'null');if(c){const x=D[p];x.items=cleanItems(c.items);x.log=cleanLog(c.log);if(typeof c.msg==='string')x.msg=c.msg;x.goal=clampGoal(c.goal)}}catch(e){}}
 
 /* ---------- writes (only ever to the signed-in person's own data) ---------- */
+function writeHub(p){
+  const x=D[p];
+  return fs.setDoc(fs.doc(db,'hub',p),{items:x.items.map(i=>({u:i.u,o:i.o,c:!!i.c})),msg:x.msg,goal:x.goal,updated:Date.now()})
+    .then(()=>{syncErr=null;updateStatus()}).catch(onWriteErr);
+}
 function saveHub(){
   cache(me);
   if(!fs)return;
   const p=me;hubDirty=true;clearTimeout(hubTimer);
-  hubTimer=setTimeout(()=>{
-    const x=D[p];hubDirty=false;
-    fs.setDoc(fs.doc(db,'hub',p),{items:x.items.map(i=>({u:i.u,o:i.o,c:!!i.c})),msg:x.msg,goal:x.goal,updated:Date.now()})
-      .then(()=>{syncErr=null;updateStatus()}).catch(onWriteErr);
-  },450);
+  hubTimer=setTimeout(()=>{hubDirty=false;writeHub(p)},450);
+}
+/* Profile taps may leave the page immediately, so don't wait out the typing debounce. */
+function flushHub(){
+  cache(me);
+  if(!fs)return;
+  hubDirty=false;clearTimeout(hubTimer);
+  writeHub(me);
 }
 function saveDay(k){
   cache(me);
@@ -457,6 +480,24 @@ function toggleSent(u){
   renderAll();
 }
 async function copyText(t,ok){try{await navigator.clipboard.writeText(t);if(ok)toast(ok);return true}catch(e){toast('Copy was blocked by the browser');return false}}
+/* Copy finishes in this turn, before the link navigates. Awaiting the clipboard
+   and only then calling window.open is blocked on iOS, so the tap's own link
+   does the open and this never waits. */
+function copyBeforeOpen(t,ok){
+  let synced=false,ta=null;
+  try{
+    ta=document.createElement('textarea');
+    ta.value=t;
+    ta.setAttribute('aria-hidden','true');
+    ta.style.cssText='position:fixed;top:0;left:0;width:2em;height:2em;padding:0;border:0;outline:none;box-shadow:none;background:transparent;opacity:0;font-size:16px';
+    document.body.appendChild(ta);
+    ta.focus();ta.select();ta.setSelectionRange(0,ta.value.length);
+    synced=document.execCommand('copy');
+  }catch(e){}
+  finally{if(ta&&ta.parentNode)ta.remove()}
+  const p=navigator.clipboard&&navigator.clipboard.writeText?navigator.clipboard.writeText(t):Promise.reject();
+  p.then(()=>{if(ok)toast(ok)}).catch(()=>{toast(synced&&ok?ok:'Copy was blocked by the browser')});
+}
 
 /* ---------- rendering: my view ---------- */
 function counts(log){const c={};for(const x of log){const k=dayKey(x.t);c[k]=(c[k]||0)+1}return c}
@@ -581,13 +622,13 @@ $('hide').onclick=()=>{hideDone=!hideDone;$('hide').setAttribute('aria-pressed',
 $('list').addEventListener('click',e=>{
   const c=e.target.closest('[data-c]'),r=e.target.closest('[data-r]'),a=e.target.closest('a[data-i]'),cm=e.target.closest('a[data-cm]');
   const x=D[me];
-  if(cm){const it=x.items[+cm.dataset.cm];copyText($('cmsg').value,'Comment copied · opening @'+it.u);if(!it.c){it.c=true;saveHub();setTimeout(render,50)}return}
+  if(cm){const it=x.items[+cm.dataset.cm];copyBeforeOpen($('cmsg').value,'Comment copied · opening @'+it.u);if(!it.c){it.c=true;flushHub();setTimeout(render,50)}return}
   if(c)toggleSent(x.items[+c.dataset.c].u);
   else if(r){snapshot();const it=x.items.splice(+r.dataset.r,1)[0];saveHub();render();toast('Removed @'+it.u)}
   else if(a){
     const it=x.items[+a.dataset.i];
-    copyText($('msg').value,'Message copied · opening @'+it.u);
-    if(!it.o){it.o=true;saveHub();setTimeout(render,50)}
+    copyBeforeOpen($('msg').value,'Message copied · opening @'+it.u);
+    if(!it.o){it.o=true;flushHub();setTimeout(render,50)}
   }
 });
 $('days').addEventListener('click',e=>{const b=e.target.closest('[data-day]');if(!b)return;selDay=b.dataset.day;showAll=false;renderLog()});
