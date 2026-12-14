@@ -1,0 +1,21 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>TikTok link test</title>
+<style>body{margin:0;padding:20px;font:17px/1.4 system-ui,sans-serif;background:#0f0f12;color:#f2f2f4}h1{font-size:26px;margin:0 0 6px}p{color:#a2a2ad;margin:0 0 18px}
+a{display:flex;align-items:center;gap:14px;padding:16px;margin:0 0 10px;border-radius:14px;background:#18181d;border:1px solid #2a2a32;color:#f2f2f4;text-decoration:none;font-weight:700}
+b{display:inline-grid;place-items:center;min-width:40px;height:40px;border-radius:50%;background:#fe2c55;color:#fff;font-size:20px}small{display:block;font-weight:400;color:#a2a2ad;font-size:13px;word-break:break-all}</style></head>
+<body><h1>TikTok link test</h1><p>Tap each one. Come back here after each tap and note which numbers opened <b style="min-width:0;height:auto;padding:0 6px;border-radius:6px">@tiktok</b>'s profile in the TikTok app.</p>
+<div id="L"></div>
+<script>
+const u='tiktok';
+const L=[
+['https://www.tiktok.com/@'+u,'_blank'],
+['snssdk1233://user/profile/@'+u],
+['snssdk1233://user/@'+u],
+['snssdk1233://user/profile?unique_id='+u],
+['tiktok://user?username='+u],
+['tiktok://@'+u],
+['snssdk1233://webview?url='+encodeURIComponent('https://www.tiktok.com/@'+u)],
+['https://www.tiktok.com/@'+u+'?_r=1','_self']];
+document.getElementById('L').innerHTML=L.map(([h,t],i)=>'<a href="'+h+'"'+(t?' target="'+t+'"':'')+'><b>'+(i+1)+'</b><span>Test '+(i+1)+'<small>'+h.replace(/&/g,'&amp;')+'</small></span></a>').join('');
+</script></body></html>
