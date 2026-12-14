@@ -341,6 +341,10 @@ const STANDALONE=(window.navigator.standalone===true)||(window.matchMedia&&match
 */
 const LT=IOS?(STANDALONE?' target="_blank" rel="opener"':''):(STANDALONE?'':' target="_blank" rel="noopener"');
 const tiktok=u=>'https://www.tiktok.com/@'+encodeURIComponent(u);
+/* iPhone: list taps use TikTok's own app link (Danny's pick from the link test, #3) so they open the TikTok app instead of the website.
+   iOS shows an "Open in TikTok?" prompt first; no web page can turn that off. Other devices keep the normal profile link. */
+const appLink=u=>'snssdk1233://user/@'+encodeURIComponent(u);
+const PL=u=>IOS?'href="'+appLink(u)+'"':'href="'+tiktok(u)+'"'+LT;
 
 function toast(t){const el=$('toast');el.textContent=t;el.classList.add('on');clearTimeout(toast.t);toast.t=setTimeout(()=>el.classList.remove('on'),2000)}
 function setSync(kind,text){const p=$('sync');p.className='pill '+kind;p.textContent=text}
@@ -515,9 +519,9 @@ function render(){
   if(!rows.length){$('list').innerHTML='<li class="empty">'+(hideDone&&!q?'Everyone on this list is marked sent.':'No matches.')+'</li>';return}
   $('list').innerHTML=rows.map(({it,i})=>{const s=isS(it),o=!s&&O.has(lc(it.u));return(
     '<li class="'+(s?'done':'')+'"><span class="n">'+(i+1)+'</span>'+
-    '<a href="'+tiktok(it.u)+'"'+LT+' data-i="'+i+'">@'+esc(it.u)+
+    '<a '+PL(it.u)+' data-i="'+i+'">@'+esc(it.u)+
       (o?'<span class="tag warn">'+(me==='danny'?'Becca messaged':'already messaged')+'</span>':(it.o&&!s?'<span class="tag">opened</span>':''))+'</a>'+
-    '<a class="cbtn'+(it.c?' on':'')+'" href="'+tiktok(it.u)+'"'+LT+' data-cm="'+i+'" aria-label="Copy comment and open @'+esc(it.u)+'">'+(it.c?'✓ Comment':'Comment')+'</a>'+
+    '<a class="cbtn'+(it.c?' on':'')+'" '+PL(it.u)+' data-cm="'+i+'" aria-label="Copy comment and open @'+esc(it.u)+'">'+(it.c?'✓ Comment':'Comment')+'</a>'+
     '<button class="chk" data-c="'+i+'" aria-pressed="'+s+'" aria-label="'+(s?'Undo sent for':'Log message sent to')+' @'+esc(it.u)+'">'+(s?'✓ Sent':'Sent')+'</button>'+
     '<button class="x" data-r="'+i+'" aria-label="Remove @'+esc(it.u)+'">×</button></li>')}).join('');
 }
